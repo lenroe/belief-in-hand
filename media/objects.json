@@ -1,0 +1,25 @@
+{
+  "fps": 30,
+  "clips": [
+    {
+      "name": "objects_r",
+      "reached": 2.9,
+      "end": 5.0
+    },
+    {
+      "name": "objects_squirrel",
+      "reached": 4.3,
+      "end": 5.0
+    },
+    {
+      "name": "objects_adapter",
+      "reached": 4.6,
+      "end": 5.0
+    },
+    {
+      "name": "objects_so101",
+      "reached": 3.4,
+      "end": 5.0
+    }
+  ]
+}

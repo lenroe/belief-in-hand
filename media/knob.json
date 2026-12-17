@@ -1,0 +1,43 @@
+{
+  "width": 1080,
+  "height": 960,
+  "fps": 30,
+  "clips": [
+    {
+      "trial": 18,
+      "start": 0.0,
+      "reached": 5.8,
+      "end": 7.8
+    },
+    {
+      "trial": 15,
+      "start": 7.8,
+      "reached": 14.1,
+      "end": 15.5
+    },
+    {
+      "trial": 29,
+      "start": 15.5,
+      "reached": 20.1,
+      "end": 21.6
+    },
+    {
+      "trial": 31,
+      "start": 21.6,
+      "reached": 27.4,
+      "end": 29.4
+    }
+  ],
+  "estimate_box": [
+    0.55,
+    0.335,
+    0.94,
+    0.75
+  ],
+  "goal_box": [
+    0.425,
+    0.7,
+    0.6,
+    0.865
+  ]
+}

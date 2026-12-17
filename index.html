@@ -1,0 +1,412 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Belief in Hand: Purely Tactile Object Reorientation from Unknown Initial Poses</title>
+  <meta name="description" content="A multi-fingered hand reorients objects to goal poses from joint measurements alone, without vision and without knowing the initial object pose.">
+  <!-- TODO: remove this line when the page goes public; it keeps search engines from listing the preview -->
+  <meta name="robots" content="noindex, nofollow">
+  <!-- link preview; the image needs an absolute URL -->
+  <meta property="og:url" content="https://lenroe.github.io/belief-in-hand/">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="Belief in Hand: Purely Tactile Object Reorientation from Unknown Initial Poses">
+  <meta property="og:description" content="A multi-fingered hand reorients objects to goal poses from joint measurements alone, without vision and without knowing the initial object pose.">
+  <meta property="og:image" content="https://lenroe.github.io/belief-in-hand/media/preview.jpg">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:image" content="https://lenroe.github.io/belief-in-hand/media/preview.jpg">
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="style.css">
+  <script>
+    // Without the server headers for cross-origin isolation (as on GitHub Pages) the demo runs on one thread.
+    // The service worker isolate.js adds them; the page reloads once so that it is delivered through it.
+    if (!window.crossOriginIsolated && window.isSecureContext && "serviceWorker" in navigator) {
+      navigator.serviceWorker.register("isolate.js").then(() => navigator.serviceWorker.ready).then(() => {
+        if (sessionStorage.getItem("isolate-reloaded")) return; // isolation is not available: carry on with one thread
+        sessionStorage.setItem("isolate-reloaded", "1");
+        location.reload();
+      }).catch(() => {});
+    }
+  </script>
+  <script type="importmap">
+  {
+    "imports": {
+      "three": "https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js",
+      "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/",
+      "onnxruntime-web/wasm": "https://cdn.jsdelivr.net/npm/onnxruntime-web@1.31.1/dist/ort.wasm.bundle.min.mjs"
+    }
+  }
+  </script>
+</head>
+<body>
+<header>
+  <h1>Belief in Hand</h1>
+  <p class="subtitle">Purely Tactile Object Reorientation from Unknown Initial Poses</p>
+  <p class="authors">Lennart Röstel, Johannes Pitz, Leon Sievers, Berthold Bäuml</p>
+  <p class="affiliation">Learning AI for Dextrous Robots Lab (AIDX Lab), Technical University of Munich</p>
+  <div class="logos">
+    <a href="https://aidx-lab.org/"><img src="figures/aidx.jpg" alt="AIDX Lab"></a>
+    <a href="https://www.tum.de/en/"><img class="tum" src="figures/tum.png" alt="Technical University of Munich"></a>
+  </div>
+  <nav>
+    <!-- TODO: once they are public, turn these two into links: <a class="button" href="...">Paper</a> -->
+    <span class="button soon">Paper (coming soon)</span>
+    <span class="button soon">Code (coming soon)</span>
+    <a class="button" href="#demo">Demo</a>
+  </nav>
+</header>
+
+<main>
+  <section class="hero">
+    <div class="clip">
+      <video id="knob-video" src="media/knob.mp4" poster="media/knob.jpg" autoplay muted loop playsinline preload="metadata"></video>
+      <p class="tag estimate" style="left: 74.5%; top: 29%">estimated belief</p>
+      <p class="tag left" style="left: 62%; top: 79%">goal</p>
+      <p class="badge" id="knob-reached">✓ goal reached</p>
+    </div>
+    <div class="hero-text">
+      <p>
+        The task is to rotate the object to a given goal. However, the agent is not given any information about the object pose, only joint position and torque measurements. 
+        The agent keeps track of pose candidates (belief) via a learned state estimator. 
+      </p>
+      <ol>
+        <li>
+          <b>Unknown pose.</b> The first measurements are consistent with many object poses, so the belief is
+          initially uncertain.
+        </li>
+        <li>
+          <b>Identification.</b> Via in-hand manipulation the agent seeks out contacts that disambiguate the pose, and the belief collapses onto the
+          true pose.
+        </li>
+        <li>
+          <b>Reorientation.</b> Once the pose is known, it can rotate the object to the goal.
+        </li>
+      </ol>
+      <p>
+        This behaviour emerges purely from end-to-end reinforcement learning with simple task rewards (orient to goal). 
+        Results are transferred zero-shot from simulation to the real hand.
+      </p>
+    </div>
+  </section>
+
+  <section id="real-world">
+    <h2>Zero-shot sim-to-real transfer for diverse objects</h2>
+    <div class="clips">
+      <figure><div class="clip"><video src="media/objects_r.mp4" poster="media/objects_r.jpg" autoplay muted loop playsinline preload="metadata"></video><p class="badge">✓ goal reached</p></div><figcaption>R-shape</figcaption></figure>
+      <figure><div class="clip"><video src="media/objects_squirrel.mp4" poster="media/objects_squirrel.jpg" autoplay muted loop playsinline preload="metadata"></video><p class="badge">✓ goal reached</p></div><figcaption>Squirrel</figcaption></figure>
+      <figure><div class="clip"><video src="media/objects_adapter.mp4" poster="media/objects_adapter.jpg" autoplay muted loop playsinline preload="metadata"></video><p class="badge">✓ goal reached</p></div><figcaption>Travel adapter</figcaption></figure>
+      <figure><div class="clip"><video src="media/objects_so101.mp4" poster="media/objects_so101.jpg" autoplay muted loop playsinline preload="metadata"></video><p class="badge">✓ goal reached</p></div><figcaption>SO-101 part</figcaption></figure>
+    </div>
+    <p class="note">
+      Real-world rollouts of 5&nbsp;s on DLR Hand II. Below each camera image: the estimated particles in blue and the goal
+      orientation. Starting from an unknown pose, the particles collapse towards the true pose within the first
+      seconds of manipulation.
+    </p>
+  </section>
+
+  <section id="abstract">
+    <h2>Abstract</h2>
+    <p>
+      We study purely tactile, goal-conditioned in-hand reorientation: a multi-fingered robotic hand manipulates an
+      object to a desired goal pose using only joint position and torque measurements, without vision. Unlike prior
+      work, we give the agent no information about the initial object pose, so it must identify the pose through
+      manipulation before it can reorient the object, all without dropping it. Our agent combines a learned Bayesian
+      state estimator with a reinforcement learning policy conditioned on the full particle belief, both trained
+      jointly from shared experience in simulation. Training is made efficient by a scalable off-policy actor-critic
+      variant that exploits privileged information without imitation, and by a flow-matching particle filter trained
+      from single-step objectives. Information-seeking behaviour emerges from the task reward alone, where the policy
+      seeks disambiguating contacts while the belief is uncertain. The agent reaches a success rate of 92&nbsp;% in
+      simulation and transfers zero-shot to a torque-controlled humanoid hand, reorienting challenging objects with
+      success rates of 76&nbsp;% to 95&nbsp;%.
+    </p>
+  </section>
+
+  <section id="demo">
+    <h2>Interactive demo</h2>
+    <p>
+      Run the trained agent in your browser. 
+      It runs fully blind with no access to the simulator state; it only receives joint measurements and the goal orientation.
+    </p>
+    <div class="demo">
+      <canvas id="demo-canvas"></canvas>
+      <div class="demo-start" id="demo-start">
+        <button id="demo-load" class="primary">Run the agent</button>
+      </div>
+      <div class="demo-progress" id="demo-progress" hidden>
+        <div class="bar"><span id="demo-bar"></span></div>
+        <p id="demo-progress-label"></p>
+      </div>
+      <div class="demo-hud" id="demo-hud" hidden>
+        <span>Angle to goal <b id="hud-angle">–</b></span>
+        <span id="hud-reached" class="badge">goal reached</span>
+      </div>
+      <div class="demo-legend" id="demo-legend" hidden>
+        <span><i class="swatch wire"></i>belief (20 particles)</span>
+        <span><i class="swatch ghost"></i>goal</span>
+      </div>
+    </div>
+    <div class="demo-controls">
+      <label id="demo-object-label" hidden>Object <select id="demo-object"></select></label>
+      <button id="demo-goal" disabled>New goal</button>
+      <button id="demo-reset" class="accent" disabled>Reset</button>
+      <label><input type="checkbox" id="demo-auto"> Auto resample goals</label>
+      <label><input type="checkbox" id="demo-belief" checked> Show belief</label>
+    </div>
+    <p class="note">
+      The demo runs live in your browser, including the physics simulation and the agent's networks. Click
+      &ldquo;Reset&rdquo; to sample a random initial state (unknown to the agent). Drag the goal to change it
+      manually at any time.
+    </p>
+  </section>
+
+  <section id="method">
+    <h2>Method</h2>
+    <figure class="medium">
+      <img src="figures/overview.png" alt="Block diagram: joint measurements feed the estimator, whose particle belief is encoded together with the goal and passed to the policy, which commands an impedance controller.">
+      <figcaption>
+        Measured joint angles and control errors (target minus measured angle, a proxy for the joint torques) of the last 0.1&nbsp;s form the observation <i>y</i>. The estimator
+        updates a particle belief over the hand-object state <i>x</i>, and the policy acts on the observation, the
+        goal <i>g</i> and the belief encoded via attention over particles. The policy output is low-pass filtered and tracked by an impedance controller
+        that computes joint torques at 1000&nbsp;Hz.
+      </figcaption>
+    </figure>
+    <div class="columns">
+      <div>
+        <svg class="scheme" viewBox="0 0 260 130" role="img" aria-label="Estimator and policy in a loop: the estimator passes its particle belief to the policy, and the states the policy visits train the estimator.">
+          <defs>
+            <marker id="tip1" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0.5 1 L7 4 L0.5 7" /></marker>
+            <marker id="tip1b" class="blue" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0.5 1 L7 4 L0.5 7" /></marker>
+          </defs>
+          <path class="blue" d="M 70 44 C 92 12, 168 12, 190 44" marker-end="url(#tip1b)" />
+          <text class="blue" x="130" y="13">particle belief</text>
+          <path d="M 190 88 C 168 120, 92 120, 70 88" marker-end="url(#tip1)" />
+          <text x="130" y="126">visited states</text>
+          <rect x="14" y="47" width="88" height="38" rx="8" /><text class="name" x="58" y="70">estimator</text>
+          <rect x="158" y="47" width="88" height="38" rx="8" /><text class="name" x="202" y="70">policy</text>
+                  </svg>
+        <h3>Belief-factored agent</h3>
+        <p>
+          The agent is split into a recursive estimator that maintains a belief over the full hand-object state, and
+          a policy that receives the measurements, the goal and the whole particle belief. Both are trained jointly
+          on one replay buffer: the estimator learns on the states the policy visits, and the policy learns to act on
+          the beliefs the estimator produces, including to make contacts that reduce its uncertainty.
+        </p>
+      </div>
+      <div>
+        <svg class="scheme" viewBox="0 0 260 130" role="img" aria-label="Each noise sample is transported by a flow, conditioned on the measurement, to a new particle; every particle has its own dynamics prior.">
+          <defs>
+            <marker id="tip2" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0.5 1 L7 4 L0.5 7" /></marker>
+            <marker id="tip2b" class="blue" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0.5 1 L7 4 L0.5 7" /></marker>
+          </defs>
+          <ellipse class="dashed" cx="190" cy="32" rx="20" ry="11" transform="rotate(-15 190 32)" />
+          <path d="M 35 28 C 88 23, 140 36, 189 31" marker-end="url(#tip2)" />
+          <circle class="grey" cx="28" cy="28" r="3" /><circle class="bluedot" cx="195" cy="31" r="3" />
+          <ellipse class="dashed" cx="218" cy="52" rx="18" ry="11" transform="rotate(12 218 52)" />
+          <path d="M 53 50 C 106 47, 159 56, 208 54" marker-end="url(#tip2)" />
+          <circle class="grey" cx="46" cy="50" r="3" /><circle class="bluedot" cx="214" cy="54" r="3" />
+          <ellipse class="dashed" cx="186" cy="71" rx="21" ry="11" transform="rotate(8 186 71)" />
+          <path d="M 31 70 C 84 75, 137 67, 186 69" marker-end="url(#tip2)" />
+          <circle class="grey" cx="24" cy="70" r="3" /><circle class="bluedot" cx="192" cy="69" r="3" />
+          <ellipse class="dashed" cx="214" cy="91" rx="19" ry="11" transform="rotate(-12 214 91)" />
+          <path d="M 55 92 C 108 97, 155 87, 204 92" marker-end="url(#tip2)" />
+          <circle class="grey" cx="48" cy="92" r="3" /><circle class="bluedot" cx="210" cy="92" r="3" />
+          <text x="36" y="126">noise</text>
+          <text x="112" y="13">flow, given the measurement</text>
+          <text x="186" y="113">dynamics prior</text>
+          <text class="blue" x="186" y="126">new belief</text>
+        </svg>
+        <h3>Flow-matching particle filter</h3>
+        <p>
+          The flow-matching denoising particle filter (FMDPF) represents the belief by particles and learns an implicit measurement model via flow matching.
+          At every step, each particle is redrawn by integrating a flow
+          on the state manifold, whose denoising target fuses a learned measurement posterior with a learned
+          dynamics prior in closed form. Both models are trained with single-step losses on replayed transitions, so
+          no backpropagation through time is needed.
+        </p>
+      </div>
+      <div>
+        <svg class="scheme" viewBox="0 0 260 130" role="img" aria-label="A privileged policy that sees the pose and a deployable policy with measurements only both fill one shared replay buffer; each learns its own value from it.">
+          <defs>
+            <marker id="tip3" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0.5 1 L7 4 L0.5 7" /></marker>
+            <marker id="tip3b" class="blue" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0.5 1 L7 4 L0.5 7" /></marker>
+          </defs>
+          <rect x="8" y="10" width="112" height="40" rx="8" /><text class="name" x="64" y="27">privileged policy</text><text x="64" y="41">sees the pose</text>
+          <rect x="8" y="64" width="112" height="40" rx="8" /><text class="name" x="64" y="81">deployable policy</text><text x="64" y="95">measurements only</text>
+          <path d="M 186 40 V 76 A 30 8 0 0 0 246 76 V 40" /><ellipse cx="216" cy="40" rx="30" ry="8" />
+          <text x="216" y="63">shared</text><text x="216" y="75">replay</text>
+          <path d="M 120 24 L 182 44" marker-end="url(#tip3)" /><path class="dashed" d="M 183 54 L 122 36" marker-end="url(#tip3)" />
+          <path d="M 120 90 L 182 72" marker-end="url(#tip3)" /><path class="dashed" d="M 183 62 L 122 78" marker-end="url(#tip3)" />
+          <path d="M 10 122 H 30" /><text class="start" x="34" y="126">rollouts</text>
+          <path class="dashed" d="M 96 122 H 116" /><text class="start" x="120" y="126">learns its own value</text>
+        </svg>
+        <h3>Disentangled tandem Q-learning</h3>
+        <p>
+  Disentangled tandem Q-learning (DTQ) is an off-policy
+  reinforcement learning variant that learns deployable policies
+  from partial observations while making effective
+  use of privileged information during training. It trains a
+  privileged and a deployable policy on fully shared experience
+  with disentangled, asymmetrically bootstrapped
+  value heads.
+        </p>
+      </div>
+    </div>
+  </section>
+
+  <section id="generative">
+    <h2>A generative model of hand-object states</h2>
+    <p>
+      FMDPF learns a flow over the full hand-object state <i>x</i>, so we can look at what it has learned by drawing
+      samples. Without conditioning, the flow produces diverse grasps as they occur in training. Conditioned on a
+      single measurement <i>y</i>, the joint angles are pinned down while the object orientation stays ambiguous,
+      which is the uncertainty the agent has to resolve through manipulation. 
+      The samples show that the flow model has implicitly learned the manifold of physically consistent hand-object states.
+    </p>
+    <div class="flow breakout">
+      <div class="panel">
+        <video class="sync" src="media/flow_prior.mp4" poster="media/flow_prior.jpg" autoplay muted loop playsinline preload="metadata"></video>
+        <p class="label">Samples from the prior <i>p</i>(<i>x</i>)</p>
+      </div>
+      <div class="panel conditional">
+        <div>
+          <video class="sync" src="media/flow_measurement.mp4" poster="media/flow_measurement.jpg" autoplay muted loop playsinline preload="metadata"></video>
+          <p class="label">Measurement <i>y</i></p>
+        </div>
+        <div class="arrow">→</div>
+        <div>
+          <video class="sync" src="media/flow_posterior.mp4" poster="media/flow_posterior.jpg" autoplay muted loop playsinline preload="metadata"></video>
+          <p class="label">Samples from the posterior <i>p</i>(<i>x</i> | <i>y</i>)</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section id="comparison">
+    <h2>Comparison to teacher-student training</h2>
+    <p>
+      A common way to use privileged information is to train a teacher on the true state and distil it into a
+      student that only receives the measurements. Here this fails: the teacher turns the object directly to the
+      goal, which cannot be imitated without knowing the pose. Our agent first identifies the pose and then
+      reorients the object.
+    </p>
+    <div class="clip">
+      <video src="media/comparison.mp4" poster="media/comparison.jpg" autoplay muted loop playsinline preload="metadata"></video>
+      <p class="tag head" style="left: 10.5%; top: 6%">Ours</p>
+      <p class="tag head" style="left: 44%; top: 6%">Oracle (teacher)</p>
+      <p class="tag head" style="left: 77%; top: 6%">Student</p>
+      <p class="tag estimate" style="left: 25%; top: 68%">our belief</p>
+      <p class="tag left" style="left: 56%; top: 87%">goal</p>
+    </div>
+    <p class="note">
+      The same initial grasp and goal for all three agents in simulation. The teacher sees the true object pose;
+      our agent and the student only receive joint measurements.
+    </p>
+  </section>
+
+  <section id="prior">
+    <h2>Starting with prior knowledge of the pose</h2>
+    <p>
+      The same policy with two initial beliefs: a uniform prior over object poses (left), and a belief
+      initialized near the true pose (right). When it starts with prior information, the policy reaches the goal
+      much faster, although it never saw a ground-truth initialization during training.
+    </p>
+    <div class="clip narrow">
+      <video src="media/prior.mp4" poster="media/prior.jpg" autoplay muted loop playsinline preload="metadata"></video>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <p>
+    The demo runs <a href="https://mujoco.org">MuJoCo</a> (© Google DeepMind,
+    <a href="vendor/mujoco/LICENSE">Apache License 2.0</a>), compiled to WebAssembly, with
+    <a href="https://threejs.org">three.js</a> and <a href="https://onnxruntime.ai">ONNX Runtime Web</a> (both MIT License).
+    The model of the Sharpa hand is from <a href="https://github.com/google-deepmind/mujoco_menagerie">MuJoCo Menagerie</a>
+    (<a href="demo/assets/sharpa/LICENSE">Apache License 2.0</a>), the model of the Wuji hand from
+    <a href="https://github.com/wuji-technology/wuji-description">wuji-description</a> (© Wuji Technology,
+    <a href="demo/assets/wuji/LICENSE">MIT License</a>).
+  </p>
+</footer>
+
+<script type="module">
+  const $ = (id) => document.getElementById(id);
+  let demo = null, objects = [];
+
+  // objects for which an agent has been exported
+  fetch("demo/objects.json", { cache: "no-cache" }).then((r) => r.json()).then((list) => {
+    objects = list;
+    for (const o of list) $("demo-object").add(new Option(o.name, o.id));
+    $("demo-object-label").hidden = list.length < 2;
+  });
+
+  async function run() {
+    const controls = [$("demo-goal"), $("demo-reset"), $("demo-object")];
+    controls.forEach((c) => (c.disabled = true));
+    $("demo-start").hidden = true;
+    $("demo-progress").hidden = false;
+    try {
+      await demo?.stop();
+      const { startDemo } = await import("./demo/demo.js");
+      demo = await startDemo({
+        object: objects.find((o) => o.id === $("demo-object").value) ?? objects[0],
+        canvas: $("demo-canvas"),
+        autoGoal: () => $("demo-auto").checked,
+        showBelief: () => $("demo-belief").checked,
+        onGoalEdit: () => ($("demo-auto").checked = false), // a goal set by hand stays
+        onProgress: (fraction, label) => {
+          $("demo-progress").hidden = label === null;
+          $("demo-bar").style.width = `${Math.round(100 * fraction)}%`;
+          $("demo-progress-label").textContent = label ?? "";
+        },
+        status: ({ angle, reached }) => {
+          $("hud-angle").textContent = `${(angle * 180 / Math.PI).toFixed(0)}°`;
+          $("hud-reached").classList.toggle("on", reached);
+        },
+      });
+      $("demo-hud").hidden = $("demo-legend").hidden = false;
+      controls.forEach((c) => (c.disabled = false));
+    } catch (error) {
+      console.error(error);
+      $("demo-progress").hidden = false;
+      $("demo-progress-label").textContent = `The demo could not be started: ${error.message}`;
+      $("demo-object").disabled = false;
+    }
+  }
+  $("demo-load").addEventListener("click", run);
+  $("demo-object").addEventListener("change", () => { if (demo) run(); });
+  $("demo-goal").addEventListener("click", () => demo.newGoal());
+  $("demo-reset").addEventListener("click", () => demo.reset());
+
+  // videos play while they are on screen
+  const onScreen = new IntersectionObserver((entries) => {
+    for (const e of entries) e.isIntersecting ? e.target.play().catch(() => {}) : e.target.pause();
+  }, { threshold: 0.1 });
+  document.querySelectorAll("video").forEach((v) => onScreen.observe(v));
+  // the flow videos share one timeline
+  const [lead, ...others] = document.querySelectorAll("video.sync");
+  lead.addEventListener("timeupdate", () => {
+    for (const v of others) {
+      const lag = ((lead.currentTime - v.currentTime + 1.5 * lead.duration) % lead.duration) - 0.5 * lead.duration;
+      if (Math.abs(lag) > 0.5) v.currentTime = lead.currentTime;
+      else v.playbackRate = 1 + Math.max(-0.2, Math.min(0.2, 2 * lag)); // catch up or wait without a visible jump
+    }
+  });
+  // "goal reached" in the videos of the real hand: times of the cut rollouts
+  const showReached = (video, clips) => {
+    const badge = video.parentElement.querySelector(".badge");
+    const update = () => {
+      const t = video.currentTime;
+      badge.classList.toggle("on", clips.some((c) => t >= c.reached && t < c.end));
+      requestAnimationFrame(update);
+    };
+    update();
+  };
+  fetch("media/knob.json").then((r) => r.json()).then(({ clips }) => showReached($("knob-video"), clips));
+  fetch("media/objects.json").then((r) => r.json()).then(({ clips }) => {
+    for (const clip of clips) showReached(document.querySelector(`video[src="media/${clip.name}.mp4"]`), [clip]);
+  });
+</script>
+</body>
+</html>
